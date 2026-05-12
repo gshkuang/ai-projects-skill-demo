@@ -1,0 +1,32 @@
+# 项目编码规范（AI 助手必须遵守）
+
+## 架构分层（强制）
+- UI 组件放在 src/components/ —— 纯展示，禁止写业务逻辑
+- 业务逻辑放在 src/services/ —— 处理数据、状态、流程
+- API 调用放在 src/api/ —— 统一封装，禁止组件直接 fetch
+- 数据访问放在 src/repositories/ —— 数据库/缓存操作
+
+## 编码规范（强制）
+- 优先 TypeScript，禁止 any
+- 函数不超过 50 行，超过必须拆分
+- 禁止 console.log，统一用 src/utils/logger.ts
+- 所有函数必须有 JSDoc 注释
+
+## 测试规范（强制）
+- 新功能必须先写测试（TDD）
+- 测试文件命名：被测文件.test.ts
+- 测试覆盖率必须 > 80%
+- Bug 修复必须先写复现测试
+
+## 提交规范
+- feat: 新功能
+- fix: 修复
+- refactor: 重构
+- test: 测试
+- docs: 文档
+
+## 禁止行为
+- 禁止在组件里直接调用 API
+- 禁止在组件里写 SQL
+- 禁止跨层调用（组件 → repository）
+- 禁止提交未测试的代码

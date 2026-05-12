@@ -1,0 +1,83 @@
+name: AI Rule Check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      # 检查 1：禁止组件里直接调用 API
+      - name: Check API call location
+        run: |
+          if grep -r "fetch(" src/components/ 2>/dev/null || \
+             grep -r "axios" src/components/ 2>/dev/null; then
+            echo "❌ 禁止在组件里直接调用 API，请放到 src/api/"
+            exit 1
+          fi
+          echo "✅ API 调用位置检查通过"
+      
+      # 检查 2：禁止组件里写 SQL
+      - name: Check SQL in components
+        run: |
+          if grep -ri "SELECT\|INSERT\|UPDATE\|DELETE" src/components/ 2>/dev/null; then
+            echo "❌ 禁止在组件里写 SQL，请放到 src/repositories/"
+            exit 1
+          fi
+          echo "✅ SQL 位置检查通过"
+      
+      # 检查 3：必须有对应测试文件
+      - name: Check test files
+        run: |
+          CHANGED_FILES=$(git diff --name-only HEAD^ HEAD 2>/dev/null | grep "^src/" || true)
+          if [ -z "$CHANGED_FILES" ]; then
+            echo "✅ 没有 src/ 变更，跳过测试检查"
+            exit 0
+          fi
+          
+          MISSING_TESTS=0
+          for file in $CHANGED_FILES; do
+            # 跳过非 ts/js 文件
+            if [[ ! "$file" =~ \.(ts|tsx|js|jsx)$ ]]; then
+              continue
+            fi
+            
+            BASENAME=$(basename "$file" .ts | sed 's/\.tsx$//' | sed 's/\.js$//' | sed 's/\.jsx$//')
+            TEST_FILE="tests/unit/${BASENAME}.test.ts"
+            
+            if [ ! -f "$TEST_FILE" ]; then
+              echo "❌ $file 缺少对应测试文件: $TEST_FILE"
+              MISSING_TESTS=1
+            fi
+          done
+          
+          if [ $MISSING_TESTS -eq 1 ]; then
+            exit 1
+          fi
+          echo "✅ 测试文件检查通过"
+      
+      # 检查 4：运行测试
+      - name: Run tests
+        run: |
+          npm test -- --coverage --coverageThreshold=80
+          if [ $? -ne 0 ]; then
+            echo "❌ 测试未通过或覆盖率不足 80%"
+            exit 1
+          fi
+          echo "✅ 测试通过"
+      
+      # 检查 5：代码风格
+      - name: Lint check
+        run: |
+          npm run lint
+          if [ $? -ne 0 ]; then
+            echo "❌ 代码风格检查未通过"
+            exit 1
+          fi
+          echo "✅ 代码风格检查通过"
